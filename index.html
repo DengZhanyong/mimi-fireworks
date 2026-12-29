@@ -17,7 +17,8 @@ button:hover,button:active{background:#ffffff10}
 canvas{cursor:crosshair}
 header,nav,button,.row,.choices{display:flex;align-items:center}
 header{position:absolute;left:3.2vw;right:3.2vw;top:max(3.1vh,env(safe-area-inset-top));justify-content:flex-end;pointer-events:none;transition:opacity .55s;color:#e9e8e6}
-nav{pointer-events:auto;gap:.15em;color:#eff2f7;background:#0d1016ab;border:1px solid #ffffff21;border-radius:2.4em;padding:.32em;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-size:clamp(14px,1.09vw,24px)}
+nav{pointer-events:auto;gap:.15em;color:#eff2f7;background:linear-gradient(#191e2799,#090c139e);border:1px solid #ffffff21;box-shadow:inset 0 1px #ffffff08,0 .3em 1.1em #0002;border-radius:2.4em;padding:.32em;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-size:clamp(14px,1.09vw,24px)}
+.nav-divider{flex:0 0 1px;height:1.25em;margin:0 .25em;background:#ffffff29}
 .quiet header,.quiet nav{opacity:0;pointer-events:none}
 .signature{
   --alloy:238,201,145;
@@ -33,10 +34,18 @@ nav{pointer-events:auto;gap:.15em;color:#eff2f7;background:#0d1016ab;border:1px 
 .signature span{margin-left:.65em;padding-left:.65em;border-left:1px solid rgba(var(--alloy),.32);line-height:1.1;color:var(--accent);font-weight:500}
 button{justify-content:center}
 nav button{padding:0 .88em;gap:.5em;height:3em;white-space:nowrap;border-radius:2em;letter-spacing:.04em}
-nav button:active,nav [aria-pressed=true],#full.active{background:#ffffff14;color:var(--accent)}
+#how,#guide{color:#eff2f7bf}
+#audio,#full{color:#eff2f7d9}
+#audio.on,#full.active{color:var(--accent);text-shadow:0 0 .8em #ffffff24}
+nav button:active,#pen[aria-pressed=true]{background:#ffffff14;color:var(--accent)}
 nav button svg{width:1.32em;height:1.32em}
-#season{color:#1e1810;background:var(--accent);padding:0 1.2em;font-weight:500}
+#season{position:relative;color:#1e1810;background:var(--accent);padding:0 1.2em;font-weight:500}
 #season[aria-pressed=true]{background:#ffffff1a;color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  #season[aria-pressed=false]::before{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 1em var(--accent);opacity:.08;animation:seasonGlow 3s ease-in-out infinite alternate;pointer-events:none}
+  .quiet #season[aria-pressed=false]::before{animation-play-state:paused}
+  @keyframes seasonGlow{to{opacity:.28}}
+}
 #close{border-radius:50%;width:2.3em;height:2.3em;background:#ffffff0d}
 button svg{width:46%;height:46%;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
 #subtitle{position:absolute;top:47.7%;width:100%;transform:translateY(-50%);text-align:center;font-size:clamp(13px,min(1.19vw,2.15vh),31px);font-family:"Songti SC",STSong,serif;font-weight:400;white-space:nowrap;letter-spacing:.34em;pointer-events:none;color:var(--accent);transition:opacity .45s;text-shadow:0 0 12px #000,0 0 30px #ffc16247}
@@ -86,6 +95,7 @@ footer button,#defaults{flex:1;border-radius:4em;padding:.88em .3em;background:#
 #subtitle:empty{display:none}
 @media(min-width:700px){.scenes{grid-template-columns:repeat(4,1fr)}#help{grid-template-columns:1fr 1fr;column-gap:2em}}
 @media(max-width:1010px){nav button{padding:0 .56em;gap:.35em}}
+@media(max-width:900px){.nav-divider{margin:0 .1em}nav button,#season{padding:0 .38em}}
 @media(max-width:845px){nav{width:100%;justify-content:space-between;gap:0}nav button,#season{flex:1;padding:0 .18em;font-size:13px}}
 @media(max-width:740px){.signature{position:absolute;right:.55em;top:calc(100% + .55em);margin:0;pointer-events:none}}
 @media(max-width:680px){header{left:1.5vw;right:1.5vw;top:max(1.4vh,env(safe-area-inset-top))}nav{font-size:12px;border-radius:1.4em}nav button,#season{font-size:clamp(10px,3.08vw,13px);height:4.1em;border-radius:1.15em;flex-direction:column;letter-spacing:0;padding:0 .08em}nav button svg{width:1.55em;height:1.55em}#subtitle{letter-spacing:.12em}#subtitle:before,#subtitle:after{width:2.6vw}.tabs{margin:0 1em}#body{padding:1.1em}}
@@ -116,13 +126,15 @@ body.editing header{visibility:hidden}
  <header>
   <nav aria-label="快捷操作">
    <span class="signature">抖音<span>@馒居居大王</span></span>
-   <button id="words" aria-label="文字烟花"><svg viewBox="0 0 24 24"><path d="M12 21V11M9 20Q9 12 3 13m12 7q0-8 6-7M12 2v4m-8-.5L7 8m13-2.5L17 8M2 9h2m16 0h2M7 2l1 2m9-2-1 2"/></svg><span>文字烟花</span></button>
-   <button id="pen" aria-label="手写烟花" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m5 14 11-11a2.1 2.1 0 0 1 3 3L8 17l-5 2 2-5Zm9-9 3 3M4 21c5 0 9-3 12-2s1 2 5 1"/></svg>手写</button>
-   <button id="again" aria-label="回到 2026" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/></svg>重来</button>
-   <button id="audio" aria-label="开启音效" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path class="mute" d="m17 10 5 5m0-5-5 5"/><path class="audible" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>音效</button>
-   <button id="full" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg><span>全屏</span></button>
    <button id="how" aria-label="玩法" aria-controls="veil" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 2.83Q12 12.2 12 14m0 3v.1"/></svg>玩法</button>
    <button id="guide" aria-label="设置" aria-controls="veil" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M2 7h4m5 0h11M2 17h11m5 0h4"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>设置</button>
+   <span class="nav-divider" aria-hidden="true"></span>
+   <button id="audio" aria-label="开启音效" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path class="mute" d="m17 10 5 5m0-5-5 5"/><path class="audible" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg>音效</button>
+   <button id="full" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg><span>全屏</span></button>
+   <span class="nav-divider" aria-hidden="true"></span>
+   <button id="pen" aria-label="手写烟花" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m5 14 11-11a2.1 2.1 0 0 1 3 3L8 17l-5 2 2-5Zm9-9 3 3M4 21c5 0 9-3 12-2s1 2 5 1"/></svg>手写</button>
+   <button id="words" aria-label="文字烟花"><svg viewBox="0 0 24 24"><path d="M12 21V11M9 20Q9 12 3 13m12 7q0-8 6-7M12 2v4m-8-.5L7 8m13-2.5L17 8M2 9h2m16 0h2M7 2l1 2m9-2-1 2"/></svg><span>文字烟花</span></button>
+   <button id="again" aria-label="回到 2026" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6"/></svg>重来</button>
    <button id="season" aria-label="跨年模式" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 2C12 9 9 12 2 12Q12 12 12 22Q12 12 22 12Q12 12 12 2ZM19 2v5m-2.5-2.5h5"/></svg><span>跨年</span></button>
   </nav>
  </header>
@@ -156,6 +168,8 @@ body.editing header{visibility:hidden}
     <p>轻点尾灯放出双侧烟花。按住尾灯约 2 秒，灯带亮起后松手穿越。</p>
    </section>
    <section id="fireworks" hidden>
+    <label class="row">轻点燃放彩色烟花<input id="colorfulTaps" type="checkbox"></label>
+    <p>轻点画面或尾灯时，开启则随机配色，关闭则跟随主题。</p>
     <div>
      <label for="phrases">自定义烟花文案</label>
      <textarea id="phrases" maxlength="250" rows="3" placeholder="新年快乐&#10;愿你一路繁花" aria-describedby="phraseInfo"></textarea>
@@ -174,7 +188,7 @@ body.editing header{visibility:hidden}
    </section>
   </div>
   <section id="help" hidden>
-   <p><strong>轻点与滑动</strong>轻点绽放随机色烟花，滑动拨开星尘。在「设置 → 画面」切换场景。按钮隐藏后，轻触唤回。</p>
+   <p><strong>轻点与滑动</strong>轻点燃放烟花，滑动拨开星尘。在「设置 → 烟花」切换彩色烟花，在「设置 → 画面」切换场景。按钮隐藏后，轻触唤回。</p>
    <p><strong>尾灯点火</strong>轻点尾灯放出双侧烟花。按住约 2 秒，等灯带亮满再松手，穿过星河。</p>
    <p><strong>手写烟花</strong>点「手写」，写下名字或画个图案。停笔 1.5 秒，笔画一起升空。再点「手写」可取消。</p>
    <p><strong>文字烟花</strong>首次点「文字烟花」直接写祝福，每行一句。再次点击可重放，在「设置 → 烟花」改文案和倒计时。</p>
@@ -213,7 +227,7 @@ function glint(target,x,y,size,stamp=white){
 
 const atmosphere={dust:110,shine:.9,speed:1.3,density:1.15};
 const meteorIntervals={off:0,low:9.2,medium:4.6,high:1.3};
-const defaults={scene:'dark',theme:'gold',shoot:'medium',flare:'match',car:true,model:'SU7',scale:25,lift:60,plate:'',scan:true,breathe:true,reflection:true,wish:'新的一年，愿你一路繁花',countdown:'5',phrases:'',audio:true,cinema:false,timer:false};
+const defaults={scene:'dark',theme:'gold',shoot:'medium',colorfulTaps:true,flare:'match',car:true,model:'SU7',scale:25,lift:60,plate:'',scan:true,breathe:true,reflection:true,wish:'新的一年，愿你一路繁花',countdown:'5',phrases:'',audio:true,cinema:false,timer:false};
 const prefs={...defaults};
 try{
   const saved=JSON.parse(localStorage.getItem('su7-night')||'{}');
@@ -2408,7 +2422,7 @@ function launch(x,y,radius,pattern=null,kind=null,fromTap=false){
   if(kind===null)kind=Math.floor(random()*3);
   const startX=pattern?center:mix(x,center,.17),startY=pattern?tailY():height*shoreline;
   let colors=metal;
-  if(fromTap)colors=tapPalette();
+  if(fromTap)colors=prefs.colorfulTaps?tapPalette():metal;
   else if(prefs.flare==='color')colors=pattern?palettes[2]:palettes[paletteIndex++%palettes.length];
   rockets.push({x,y,radius,startX,startY,pattern,kind,fromTap,age:0,life:pattern?.64:.42+random()*.28,colors});
   if(!fromTap)sound('launch',x/width);
