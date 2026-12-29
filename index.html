@@ -243,15 +243,15 @@ const lights=[];
 let chassis,taillight,coach,bodyDust,poseX,poseY,poseWidth;
 function tailY(){return prefs.car?poseY:horizon}
 function onLamp(x,y){return prefs.car&&Math.abs(x-poseX)<poseWidth*.49&&Math.abs(y-poseY)<Math.max(carHeight*.117,unit*28)}
-function tideArt(ctx) {
-  const {width, height} = ctx.canvas;
+function roomPixels(width,height){return {width,height,data:new Uint8ClampedArray(width*height*4)}}
+function tideArt() {
+  const frame = roomPixels(1120,700);
+  const {width, height, data:pixels} = frame;
   const {sin, cos, exp, abs, sqrt, min, max, pow, floor, ceil} = Math;
   const scale = min(1920 / width, 1200 / height);
   const left = (1920 - width * scale + scale - 1) / 2;
   const top = (1200 - height * scale + scale - 1) / 2;
   const waterline = ceil((839 - top) / scale);
-  const frame = ctx.createImageData(width, height);
-  const pixels = frame.data;
   let seed = 1297663;
   const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
   const bell = value => exp(-value * value);
@@ -378,14 +378,14 @@ function tideArt(ctx) {
       pixels[pixel + 3] = 255;
     }
   }
-  ctx.putImageData(frame, 0, 0);
+  return frame;
 }
 
-function ashArt(ctx) {
-  const {width, height} = ctx.canvas
+function ashArt() {
+  const image = roomPixels(1376,860)
+  const {width, height, data:pixels} = image
   const scale = Math.max(width / 1920, height / 1200)
   const center = width / 2, axis = height / 2 - 149 * scale, radius = 629
-  const image = ctx.createImageData(width, height), pixels = image.data
   let seed = 519822
   const rand = () => ((seed = Math.imul(seed, 1664525) + 1013904223 | 0) >>> 0) / 4294967296
   const normal = () => rand() + rand() + rand() + rand() - 2
@@ -522,7 +522,7 @@ function ashArt(ctx) {
       spark(side, rand() * 1.71 - 0.95, radius + normal() * 338, 0.42 + rand() ** 9 + rand() ** 130 * 2.4, 0.06 + rand() ** 4 * 0.84)
     }
   }
-  ctx.putImageData(image, 0, 0)
+  return image
 }
 
 function studioNoise(rand){
@@ -534,7 +534,7 @@ function studioNoise(rand){
   };
 }
 function darkStudio(){
-  const mist=layer(800,500),pixels=mist.createImageData(800,500),bytes=pixels.data;
+  const pixels=roomPixels(800,500),bytes=pixels.data;
   const noise=studioNoise(seeded(5028)),exp=Math.exp;
   for(let row=0;row<500;row++){
     for(let col=0;col<800;col++){
@@ -551,11 +551,11 @@ function darkStudio(){
       bytes[index]=1+value*.69;bytes[index+1]=2+value*.86;bytes[index+2]=4+value;bytes[index+3]=255;
     }
   }
-  mist.putImageData(pixels,0,0);return mist.canvas;
+  return pixels;
 }
 function studioFloor(){
-  const floor=layer(1280,320),reflection=layer(840,320),rand=seeded(701),noise=studioNoise(rand);
-  const texture=floor.createImageData(1280,320),shine=reflection.createImageData(840,320);
+  const rand=seeded(701),noise=studioNoise(rand);
+  const texture=roomPixels(1280,320),shine=roomPixels(840,320);
   for(let row=0;row<320;row++){
     const depth=(row-112)/208,fade=clamp(row/103),scale=1+row*.023;
     for(let col=0;col<1280;col++){
@@ -575,40 +575,52 @@ function studioFloor(){
       shine.data[pixel]=red;shine.data[pixel+1]=red*.042;shine.data[pixel+2]=red*.077;shine.data[pixel+3]=255;
     }
   }
-  floor.putImageData(texture,0,0);reflection.putImageData(shine,0,0);
-  return {floor:floor.canvas,reflection:reflection.canvas};
+  return {floor:texture,reflection:shine};
 }
 const rooms={};
 let terrain,vehicle,sceneSince=-10;
+function roomCanvas({width,height,data}){
+  const target=layer(width,height);
+  target.putImageData(new ImageData(data,width,height),0,0);
+  return target.canvas;
+}
 function prepareRoom(name){
   if(name in rooms)return;
   rooms[name]=null;
-  const dark=name==='dark',draw=name==='tide'?tideArt:ashArt;
-  const wide=name==='tide'?1120:1376,tall=wide*.625;
+  const dark=name==='dark',draw=dark?darkStudio:name==='tide'?tideArt:ashArt;
+  let job,url,timeout;
+  function stop(){
+    clearTimeout(timeout);
+    if(job){job.onmessage=job.onerror=job.onmessageerror=null;job.terminate()}
+    if(url)URL.revokeObjectURL(url);
+  }
   const finish=result=>{
-    if(dark)terrain=result;
-    rooms[name]=dark?result.mist:result;
+    const room=roomCanvas(result.mist);
+    if(dark)terrain={floor:roomCanvas(result.floor),reflection:roomCanvas(result.reflection)};
+    rooms[name]=room;
     if(name===prefs.scene)sceneSince=dark?clock-1:clock;
   };
   function fallback(){
-    if(dark)return finish({...studioFloor(),mist:darkStudio()});
-    const target=layer(wide,tall);draw(target);finish(target.canvas);
+    stop();
+    finish(dark?{...studioFloor(),mist:draw()}:{mist:draw()});
   }
-  if(!window.Worker||!window.OffscreenCanvas)return fallback();
-  const code=dark?`
-    const clamp=${clamp},mix=${mix};
-    const layer=(width,height)=>new OffscreenCanvas(width,height).getContext('2d');
-    ${seeded} ${studioNoise} ${studioFloor} ${darkStudio}
-    const {floor,reflection}=studioFloor();
-    const result={floor:floor.transferToImageBitmap(),reflection:reflection.transferToImageBitmap(),mist:darkStudio().transferToImageBitmap()};
-    postMessage(result,Object.values(result));
-  `:`const surface=new OffscreenCanvas(${wide},${tall});(${draw})(surface.getContext('2d'));const result=surface.transferToImageBitmap();postMessage(result,[result]);`;
-  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+  if(!window.Worker)return fallback();
   try{
-    const job=new Worker(url);
-    job.onmessage=event=>{job.terminate();finish(event.data)};
-    job.onerror=event=>{event.preventDefault();job.terminate();fallback()};
-  }catch{fallback()}finally{URL.revokeObjectURL(url)}
+    const code=`
+      ${roomPixels}
+      ${dark?`const clamp=${clamp},mix=${mix}; ${seeded} ${studioNoise} ${studioFloor}`:''}
+      const result={${dark?'...studioFloor(),':''}mist:(${draw})()};
+      postMessage(result,Object.values(result).map(surface=>surface.data.buffer));`;
+    url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    job=new Worker(url);
+    job.onmessage=event=>{
+      try{finish(event.data)}catch{return fallback()}
+      stop();
+    };
+    job.onerror=event=>{event.preventDefault();fallback()};
+    job.onmessageerror=fallback;
+    timeout=setTimeout(fallback,4000);
+  }catch{fallback()}
 }
 function prepareScene(rand){
   prepareRoom('dark');
@@ -786,19 +798,28 @@ function paintSculpture(name,shellLayer,lampLayer){
       brush.restore();
     }
   }
+  function rearPath(line,fit={a:1,d:1},mirrored=true){
+    function scaleAbsolutePath(side){
+      let horizontal=true;
+      return line.replace(/([MLCQHVZ])|-?\d+(?:\.\d+)?/g,(token,command)=>{
+        if(command){horizontal=command!=='V';return command}
+        const value=Number(token)*(horizontal?side*fit.a:fit.d);
+        horizontal=!horizontal;
+        return String(value);
+      });
+    }
+    return new Path2D(mirrored?scaleAbsolutePath(1)+' '+scaleAbsolutePath(-1):scaleAbsolutePath(1));
+  }
 
   brush.translate(500,14);
   if(prefs.model==='小米澎程'){
-    const fit=new DOMMatrix().scale(834/532,574/472);
-    const outline=new Path2D(),strip=new Path2D();
+    const fit={a:834/532,d:574/472};
     const {roof,flank,lamps}=nomadRear;
     const {sidePanel,floor}=nomadRear;
     const outer=roof+flank;
-    const half=new Path2D(outer+sidePanel+' L191 427'+floor);
-    const silhouette=new Path2D(outer+nomadRear.tyre+floor);
+    const outline=rearPath(outer+nomadRear.tyre+floor,fit);
+    const strip=rearPath(lamps,fit,false);
     const tyre=new Path2D('M263.5 339'+nomadRear.tyre+' V339Z');
-    for(const side of [-1,1])outline.addPath(silhouette,fit.scale(side,1));
-    strip.addPath(new Path2D(lamps),fit);
     brush.scale(fit.a,fit.d);
     const rim=linear(-254,0,254,0,[[0,color(light,.24)],[.17,'#edf7ff'],[.4,color(light,.52)],[.66,color(light,.13)],[.87,color(light,.48)],[1,color(light,.1)]]);
     const chrome=linear(-206,0,206,0,[[0,'#1a2530'],[.1,color(light,.68)],[.25,color(light,.26)],[.56,color(light,.09)],[.83,color(light,.35)],[1,'#182432']]);
@@ -816,8 +837,7 @@ function paintSculpture(name,shellLayer,lampLayer){
       }
       for(let tread=393;tread<469;tread+=6)edge(`M246 ${tread} l14 -4`,color(light,.095),.85);
     });
-    const body=new Path2D(half);
-    body.addPath(half,new DOMMatrix().scale(-1,1));
+    const body=rearPath(outer+sidePanel+' L191 427'+floor);
     brush.save();brush.clip(body);
     plane(body,linear(0,0,0,418,[[0,'#344c5e'],[.04,'#0b151c'],[.318,'#060a0d'],[.345,'#253946'],[.369,'#0c161e'],[.42,'#14232e'],[.56,'#111d26'],[.597,'#05090c'],[.625,'#213440'],[.744,'#0c141d'],[.765,'#030408'],[.784,'#1b252c'],[.825,'#030509'],[1,'#010103']]));
     halo(-103,10,127,15,light,.45,-.04);
@@ -826,8 +846,7 @@ function paintSculpture(name,shellLayer,lampLayer){
     halo(-94,207,192,62,light,.25,.06);
     halo(0,240,241,18,'0,0,0',.83);
     halo(-132,285,57,85,light,.16,.56);
-    const glass=new Path2D(nomadRear.glass+' Q169 13 0 13Z');
-    glass.addPath(new Path2D(glass),new DOMMatrix().scale(-1,1));
+    const glass=rearPath(nomadRear.glass+' Q169 13 0 13Z');
     plane(glass,linear(0,20,0,135,[[0,'#010205'],[.36,'#03060a'],[.47,'#192731'],[1,'#0a1119']]));
     brush.save();brush.clip(new Path2D(glass));
     halo(-170,55,43,126,light,.22,.44);
@@ -927,14 +946,11 @@ function paintSculpture(name,shellLayer,lampLayer){
   }
   const emblem = 'M-42 209 L-33.5 217 M-33.5 209 L-42 217 M-26 209 L-26 217 M-18 209 H-13 Q-9 209 -9 212 L-9 217 H-16 Q-19 217 -19 215 Q-19 213 -16 213 H-9 M2 209 Q-2 209 -2 213 Q-2 217 2 217 H4 Q8 217 8 213 Q8 209 4 209 Z M15 217 V209 H26 Q31 209 31 213 V217 M23 209 V217 M39 209 V217';
   if(suv){
-    const fit=new DOMMatrix().scale(834/520,574/405);
-    const outline=new Path2D(),strip=new Path2D();
+    const fit={a:834/520,d:574/405};
     const {roof,lamps}=yu7Rear;
     const flank=roof+yu7Rear.flank;
-    const half=new Path2D(flank+yu7Rear.tyre+yu7Rear.floor);
-    outline.addPath(half,fit);
-    outline.addPath(half,fit.scale(-1,1));
-    strip.addPath(new Path2D(lamps),fit);
+    const outline=rearPath(flank+yu7Rear.tyre+yu7Rear.floor,fit);
+    const strip=rearPath(lamps,fit,false);
     const rim=linear(-236,0,235,0,[[0,color(light,.13)],[.17,'#f5faff'],[.34,color(light,.53)],[.59,color(light,.15)],[.85,color(light,.04)],[1,color(light,.52)]]);
     const wash=linear(-250,0,250,0,[[0,'#02050a'],[.08,color(light,.08)],[.29,color(light,.27)],[.61,color(light,.06)],[.92,color(light,.14)],[1,'#010306']]);
     brush.save();brush.scale(fit.a,fit.d);
@@ -1011,8 +1027,7 @@ function paintSculpture(name,shellLayer,lampLayer){
       edge('M0 347 Q174 344 211 348',color(light,.13*gain),.9);
       edge('M0 356 Q106 357 158 352',color(light,.11*gain),.85);
     });
-    const glass=new Path2D(yu7Rear.glass+' H0Z');
-    glass.addPath(new Path2D(glass),new DOMMatrix().scale(-1,1));
+    const glass=rearPath(yu7Rear.glass+' H0Z');
     plane(glass,linear(-37,31,-26,93,[[0,'#010205'],[.36,'#05080e'],[.82,'#111924'],[1,'#05070b']]));
     brush.save();brush.clip(new Path2D(glass));
     halo(-132,57,91,39,light,.2,-.29);
@@ -1218,8 +1233,10 @@ function sculpture(name){
   const shellLayer=layer(1000,608),lampLayer=layer(1000,310),moving=layer(1000,608);
   const {outline,strip}=paintSculpture(name,shellLayer,lampLayer);
   const rand=seeded(526),seeds=[];
-  const samples=shellLayer.getImageData(0,0,1000,608).data;
-  for(let index=0;index<(ashes?66000:27000);index++){
+  let samples;
+  try{samples=shellLayer.getImageData(0,0,1000,608).data}
+  catch(error){if(error.name!=='SecurityError'&&error.name!=='NotAllowedError')throw error}
+  for(let index=0;samples&&index<(ashes?66000:27000);index++){
     const across=Math.floor(83+rand()*834),along=Math.floor(14+rand()*574);
     const offset=(along*1000+across)*4;
     if(!samples[offset+3])continue;
@@ -1264,7 +1281,7 @@ function drawSculpture(target){
   }
   target.scale(1,vertical/scale);target.translate(0,-574);
   const erosion=430-366*drift;
-  if(ash||near){
+  if((ash||near)&&vehicle.seeds.length){
     surface.save();surface.globalCompositeOperation='copy';surface.drawImage(vehicle.shell,0,0);
     surface.globalCompositeOperation='destination-out';surface.translate(500,14);
     if(ash){
